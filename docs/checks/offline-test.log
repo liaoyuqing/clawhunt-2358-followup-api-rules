@@ -1,8 +1,0 @@
-# clawhunt-2358 offline deterministic run (SQLite, no PostgreSQL)
-# started_at: 2026-12-08T05:09:56.837538+00:00
-# python: 3.11.9
-# command: python -m pytest tests -q -m "not pg"
-# exit_code: 0
-....................................................                     [100%]
-52 passed in 3.68s
-

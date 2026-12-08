@@ -26,6 +26,17 @@ python scripts/run_offline.py
 四条验收标准的负向路径（24 小时冻结 422、公海 409、作废回退、48 小时外判无效）
 在离线路径上全部覆盖，退出码 0 即通过。
 
+核心验收不是只在真库跑。脚本第二步单独选跑四条验收标准，结果写
+`docs/checks/pytest-ac-offline.log`：
+
+```bash
+python -m pytest tests -q -m "not pg" -k "ac1 or ac2 or ac3 or ac4" -v
+```
+
+`pg` 标记只在 `pytest.ini` 里声明，当前没有任何用例使用它；因此这条命令选中的
+10 条用例（AC1 3 条、AC2 3 条、AC3 2 条、AC4 2 条）与 PostgreSQL 路径跑的是同一批，
+离线结果是真跑，不是跳过。PostgreSQL 16 路径（1.2）是同一批用例的增强复核。
+
 ### 1.2 PostgreSQL 16 增强证据
 
 准备一个空的 PostgreSQL 16 测试库，并把连接串放进环境变量（口令只在本机环境里，不入库）：

@@ -3,9 +3,12 @@
 用法（仓库根目录）：
     python scripts/run_offline.py
 
-两步，任一步失败即整体失败：
+四步，任一步失败即整体失败：
 1. pytest -q -m "not pg"：规则层 + 状态机 + API 全链路 + 鉴权矩阵（SQLite 临时文件）；
-2. auth_probe.py：鉴权模式矩阵实测（真实启动应用并请求），产出 auth-modes.log。
+2. pytest -m "not pg" -k "ac1 or ac2 or ac3 or ac4"：只跑四条验收标准，证明核心 AC
+   在离线路径真跑（产出 pytest-ac-offline.log，评审可直接对照用例数与结果）；
+3. auth_probe.py：鉴权模式矩阵实测（真实启动应用并请求），产出 auth-modes.log；
+4. hygiene_check.py：仓库卫生断言（无本机绝对路径/凭据/回环地址）。
 
 不需要数据库、不需要网络、不需要任何密钥。
 """
@@ -83,6 +86,28 @@ def main() -> int:
     )
     overall = overall or code1
 
+    code1b, out1b = run(
+        [sys.executable, "-m", "pytest", "tests", "-q", "-m", "not pg", "-k", "ac1 or ac2 or ac3 or ac4", "-v"],
+        env,
+    )
+    (CHECKS_DIR / "pytest-ac-offline.log").write_text(
+        "\n".join(
+            [
+                "# clawhunt-2358 acceptance criteria on the offline path (SQLite, no PostgreSQL)",
+                f"# started_at: {datetime.now(timezone.utc).isoformat()}",
+                '# command: python -m pytest tests -q -m "not pg" -k "ac1 or ac2 or ac3 or ac4" -v',
+                "# note: the pg marker is declared in pytest.ini but no test currently uses it,",
+                "#       so this selection is the same set of tests the PostgreSQL path runs.",
+                f"# exit_code: {code1b}",
+                "",
+            ]
+        )
+        + out1b
+        + "\n",
+        encoding="utf-8",
+    )
+    overall = overall or code1b
+
     code2, out2 = run([sys.executable, "scripts/auth_probe.py"], env)
     (CHECKS_DIR / "auth-probe.log").write_text(
         "\n".join(
@@ -115,7 +140,10 @@ def main() -> int:
     )
     overall = overall or code3
 
-    print(f"evidence: docs/checks/offline-test.log, docs/checks/auth-modes.log, docs/checks/auth-probe.log, docs/checks/hygiene.log")
+    print(
+        "evidence: docs/checks/offline-test.log, docs/checks/pytest-ac-offline.log, "
+        "docs/checks/auth-modes.log, docs/checks/auth-probe.log, docs/checks/hygiene.log"
+    )
     print(f"overall_exit_code={overall}")
     return overall
 

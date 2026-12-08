@@ -1,5 +1,5 @@
 # clawhunt-2358 auth mode matrix probe
-# started_at: 2026-12-08T04:48:46.174510+00:00
+# started_at: 2026-12-08T05:10:17.808712+00:00
 # exit_code: 0
 [PASS] [dev] 裸身份头（sales_rep）读取列表: HTTP 200; error.code=-
 [PASS] [dev] 完全不带身份头: HTTP 401; error.code=missing_user_identity

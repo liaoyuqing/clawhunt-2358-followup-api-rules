@@ -7,5 +7,7 @@ pydantic==2.10.4
 pydantic-settings==2.7.0
 pytest==8.3.4
 httpx==0.28.1
-# 可选：生成验收状态截图时才需要（scripts/make_screenshot.py）
+
+# Optional: only needed by scripts/make_screenshot.py (acceptance-state screenshot).
+# Install separately so the core test run needs no browser:  pip install playwright
 # playwright==1.49.0

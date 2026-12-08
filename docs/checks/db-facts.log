@@ -1,4 +1,4 @@
-database: clawhunt_2358_test
+database: clawhunt_2358_v6
 server_version: 16.16
 database_url_contains_password: False（口令只存在于本机环境变量）
 

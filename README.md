@@ -37,9 +37,9 @@ python -m pytest tests -q -m "not pg" -k "ac1 or ac2 or ac3 or ac4" -v
 10 条用例（AC1 3 条、AC2 3 条、AC3 2 条、AC4 2 条）与 PostgreSQL 路径跑的是同一批，
 离线结果是真跑，不是跳过。PostgreSQL 16 路径（1.2）是同一批用例的增强复核。
 
-用例计数口径：离线路径是 **51 passed + 1 skipped**，跳过的那条是 `tests/test_hygiene.py`
+用例计数口径：离线路径是 **52 passed + 1 skipped**，跳过的那条是 `tests/test_hygiene.py`
 里「扫描既有证据日志」的用例（干净副本没有历史日志即跳过，有日志的 PG 路径会真跑），
-所以 PostgreSQL 路径是 **52 passed**——两条路径跑的是同一批 52 个用例。耗时随机器波动，
+所以 PostgreSQL 路径是 **53 passed**——两条路径跑的是同一批 53 个用例。耗时随机器波动，
 判定只看 passed / skipped 计数与退出码，不以秒数为准。
 
 ### 1.2 PostgreSQL 16 增强证据

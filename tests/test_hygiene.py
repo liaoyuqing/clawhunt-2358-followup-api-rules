@@ -76,3 +76,17 @@ def test_evidence_logs_have_no_absolute_paths():
         for found in find_paths(text):
             offenders.append(f"{log.name}: {found}")
     assert offenders == [], "证据日志里仍有本机绝对路径: " + "; ".join(offenders)
+
+
+def test_hygiene_scanner_reads_non_utf8_files(tmp_path):
+    """非 UTF-8（例如 PowerShell 重定向出的 UTF-16LE）文件也必须被扫到。"""
+
+    sys.path.insert(0, str(REPO_ROOT / "scripts"))
+    from hygiene_check import scan  # noqa: E402
+
+    sample = "log line: " + _D + _S + "scratch" + _S + "run.out"
+    target = tmp_path / "capture.out"
+    target.write_bytes(sample.encode("utf-16"))
+    hits, count = scan(tmp_path)
+    assert count == 1
+    assert any(kind == "abs_path" for _, _, kind, _ in hits)

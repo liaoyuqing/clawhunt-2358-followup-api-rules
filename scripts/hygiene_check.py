@@ -50,6 +50,17 @@ OTHER_CHECKS = [
 ]
 
 
+def _decode(raw: bytes) -> str:
+    """非 UTF-8 文件也要扫：PowerShell 重定向产物默认是 UTF-16LE，漏扫等于留洞。"""
+
+    for encoding in ("utf-8", "utf-16", "gbk"):
+        try:
+            return raw.decode(encoding)
+        except UnicodeDecodeError:
+            continue
+    return raw.decode("utf-8", errors="replace")
+
+
 def iter_files(base: Path):
     for path in sorted(base.rglob("*")):
         if not path.is_file():
@@ -70,10 +81,11 @@ def scan(base: Path) -> tuple[list[tuple[str, int, str, str]], int]:
     count = 0
     for path in iter_files(base):
         try:
-            text = path.read_text(encoding="utf-8")
-        except (UnicodeDecodeError, OSError):
+            raw = path.read_bytes()
+        except OSError:
             continue
         count += 1
+        text = _decode(raw)
         rel = path.relative_to(REPO_ROOT).as_posix() if path.is_relative_to(REPO_ROOT) else str(path)
         for lineno, line in enumerate(text.splitlines(), start=1):
             for found in find_paths(line):

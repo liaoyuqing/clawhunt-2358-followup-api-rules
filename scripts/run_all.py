@@ -32,23 +32,20 @@ if hasattr(sys.stderr, "reconfigure"):
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 CHECKS_DIR = REPO_ROOT / "docs" / "checks"
+sys.path.insert(0, str(REPO_ROOT / "scripts"))
+
+from sanitize import sanitize as sanitize_text  # noqa: E402
+
 
 def sanitize(text: str) -> str:
-    """把本机绝对路径替换成中性标记。
+    """把本机绝对路径替换成中性标记（按形态脱敏，见 scripts/sanitize.py）。
 
-    证据日志会进公开仓库，机器上的绝对路径不应外泄（交付红线之一）。
-    这里把仓库根目录与 Python 解释器路径替换成 <repo> / <python> / <venv>。
+    只替换已知的三类路径不够：pytest 的 metadata 插件会把 JAVA_HOME 之类的
+    环境变量原样打进日志头部，那些路径既不在仓库根也不在解释器前缀下。
+    所以这里交给 sanitize_text() 做「盘符/UNC 形态」的通用兜底。
     """
 
-    out = text
-    if sys.executable:
-        out = out.replace(sys.executable, "<python>")
-    if sys.prefix:
-        out = out.replace(sys.prefix, "<venv>")
-    for raw in (str(REPO_ROOT), str(REPO_ROOT).replace("/", "\\")):
-        if raw:
-            out = out.replace(raw, "<repo>")
-    return out
+    return sanitize_text(text, REPO_ROOT)
 
 
 def run_step(title: str, argv: list[str], log_path: Path) -> tuple[int, str]:
@@ -85,6 +82,12 @@ def main() -> int:
     evidence_dir.mkdir(parents=True, exist_ok=True)
 
     run_log = evidence_dir / "run-all.log"
+    # 清掉上一轮生成的日志：否则本轮 pytest 里的"证据日志卫生"用例会读到旧日志的旧痕迹，
+    # 让一键复跑变成"要跑两遍才对"的脚本。docs/checks/ 是本脚本的产物，由本轮重新生成。
+    CHECKS_DIR.mkdir(parents=True, exist_ok=True)
+    for stale in CHECKS_DIR.glob("*.log"):
+        stale.unlink()
+
     lines: list[str] = []
     started = datetime.now(timezone.utc).isoformat()
     lines.append(f"# clawhunt-2358 一键复跑日志")
@@ -96,23 +99,23 @@ def main() -> int:
     overall = 0
 
     code, out = run_step(
-        "1/6 alembic upgrade head",
+        "1/7 alembic upgrade head",
         [sys.executable, "-m", "alembic", "upgrade", "head"],
         evidence_dir / "alembic-upgrade.log",
     )
-    lines += ["## 1/6 alembic upgrade head", f"exit_code={code}", "", out.strip()[-2000:], ""]
+    lines += ["## 1/7 alembic upgrade head", f"exit_code={code}", "", out.strip()[-2000:], ""]
     overall = overall or code
 
     code, out = run_step(
-        "2/6 pytest (full suite)",
+        "2/7 pytest (full suite)",
         [sys.executable, "-m", "pytest", "-v", "--tb=short"],
         evidence_dir / "pytest-full.log",
     )
-    lines += ["## 2/6 pytest (full suite)", f"exit_code={code}", "", out.strip()[-6000:], ""]
+    lines += ["## 2/7 pytest (full suite)", f"exit_code={code}", "", out.strip()[-6000:], ""]
     overall = overall or code
 
     code, out = run_step(
-        "3/6 pytest (acceptance criteria only)",
+        "3/7 pytest (acceptance criteria only)",
         [
             sys.executable,
             "-m",
@@ -124,31 +127,39 @@ def main() -> int:
         ],
         evidence_dir / "pytest-ac.log",
     )
-    lines += ["## 3/6 pytest (acceptance criteria only)", f"exit_code={code}", "", out.strip()[-4000:], ""]
+    lines += ["## 3/7 pytest (acceptance criteria only)", f"exit_code={code}", "", out.strip()[-4000:], ""]
     overall = overall or code
 
     code, out = run_step(
-        "4/6 database facts",
+        "4/7 database facts",
         [sys.executable, "scripts/db_facts.py"],
         evidence_dir / "db-facts.log",
     )
-    lines += ["## 4/6 database facts", f"exit_code={code}", "", out.strip()[-3000:], ""]
+    lines += ["## 4/7 database facts", f"exit_code={code}", "", out.strip()[-3000:], ""]
     overall = overall or code
 
     code, out = run_step(
-        "5/6 acceptance criteria probe (real API calls)",
+        "5/7 acceptance criteria probe (real API calls)",
         [sys.executable, "scripts/ac_probe.py"],
         evidence_dir / "ac-probe.log",
     )
-    lines += ["## 5/6 acceptance criteria probe", f"exit_code={code}", "", out.strip()[-4000:], ""]
+    lines += ["## 5/7 acceptance criteria probe", f"exit_code={code}", "", out.strip()[-4000:], ""]
     overall = overall or code
 
     code, out = run_step(
-        "6/6 auth mode matrix probe",
+        "6/7 auth mode matrix probe",
         [sys.executable, "scripts/auth_probe.py"],
         evidence_dir / "auth-probe.log",
     )
-    lines += ["## 6/6 auth mode matrix probe", f"exit_code={code}", "", out.strip()[-3000:], ""]
+    lines += ["## 6/7 auth mode matrix probe", f"exit_code={code}", "", out.strip()[-3000:], ""]
+    overall = overall or code
+
+    code, out = run_step(
+        "7/7 hygiene check (no local absolute paths in evidence)",
+        [sys.executable, "scripts/hygiene_check.py"],
+        evidence_dir / "hygiene.log",
+    )
+    lines += ["## 7/7 hygiene check", f"exit_code={code}", "", out.strip()[-3000:], ""]
     overall = overall or code
 
     lines += ["", f"# finished_at: {datetime.now(timezone.utc).isoformat()}", f"# overall_exit_code={overall}"]

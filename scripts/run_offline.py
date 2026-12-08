@@ -27,16 +27,15 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 CHECKS_DIR = REPO_ROOT / "docs" / "checks"
 
 
+sys.path.insert(0, str(REPO_ROOT / "scripts"))
+
+from sanitize import sanitize as sanitize_text  # noqa: E402
+
+
 def sanitize(text: str) -> str:
-    out = text
-    if sys.executable:
-        out = out.replace(sys.executable, "<python>")
-    if sys.prefix:
-        out = out.replace(sys.prefix, "<venv>")
-    for raw in (str(REPO_ROOT), str(REPO_ROOT).replace("/", "\\")):
-        if raw:
-            out = out.replace(raw, "<repo>")
-    return out
+    """按形态脱敏任意本机绝对路径（见 scripts/sanitize.py）。"""
+
+    return sanitize_text(text, REPO_ROOT)
 
 
 def run(argv: list[str], env: dict[str, str]) -> tuple[int, str]:
@@ -100,7 +99,23 @@ def main() -> int:
     )
     overall = overall or code2
 
-    print(f"evidence: docs/checks/offline-test.log, docs/checks/auth-modes.log, docs/checks/auth-probe.log")
+    code3, out3 = run([sys.executable, "scripts/hygiene_check.py"], env)
+    (CHECKS_DIR / "hygiene-offline.log").write_text(
+        "\n".join(
+            [
+                "# clawhunt-2358 hygiene check (offline evidence)",
+                f"# started_at: {datetime.now(timezone.utc).isoformat()}",
+                f"# exit_code: {code3}",
+                "",
+            ]
+        )
+        + out3
+        + "\n",
+        encoding="utf-8",
+    )
+    overall = overall or code3
+
+    print(f"evidence: docs/checks/offline-test.log, docs/checks/auth-modes.log, docs/checks/auth-probe.log, docs/checks/hygiene.log")
     print(f"overall_exit_code={overall}")
     return overall
 

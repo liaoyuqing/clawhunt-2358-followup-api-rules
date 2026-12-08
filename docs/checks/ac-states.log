@@ -1,5 +1,5 @@
 # clawhunt-2358 AC 状态表（机器可读）
-# 生成时间: 2026-12-08T04:14:59.716045+00:00
+# 生成时间: 2026-12-08T04:48:20.237755+00:00
 # 生成方式: python scripts/ac_probe.py（真实调用接口，observed 为实际返回值）
 # 字段: AC / status / expect / observed / evidence
 
@@ -56,7 +56,7 @@ AC: AC4
   command: tests/test_api_follow_ups.py::test_ac4_void_only_valid_follow_up_clears_last_follow_up_at
   status: PASS
   expect: 作废前 last_follow_up_at 非空; 作废后 HTTP 200; voided_by/voided_at/void_reason 已留痕; last_follow_up_at 为空; recycle_at 为空
-  observed: 作废前 last_follow_up_at=2026-12-07T23:00:00Z; 作废后 HTTP 200; voided_by=e03b3f85-b0cc-4c18-b819-0e8cb02dcf8b; voided_at=2026-12-08T03:00:00Z; void_reason='内容填写有误，主管作废留痕'; last_follow_up_at=None; recycle_at=None; valid_follow_up_count=0
+  observed: 作废前 last_follow_up_at=2026-12-07T23:00:00Z; 作废后 HTTP 200; voided_by=12234dc7-7e0b-4f0d-9524-cac09a03f82a; voided_at=2026-12-08T03:00:00Z; void_reason='内容填写有误，主管作废留痕'; last_follow_up_at=None; recycle_at=None; valid_follow_up_count=0
   evidence: docs/checks/ac-probe.log, docs/checks/pytest-ac.log, docs/checks/pytest-full.log
 
 AC: AC4-fallback

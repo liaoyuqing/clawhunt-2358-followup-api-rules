@@ -1,0 +1,6 @@
+# hygiene check
+# target: .
+# files_scanned: 59
+# hits: 0
+
+clean: 未发现本机绝对路径、凭据、回环地址、40 位十六进制串或未填标记词

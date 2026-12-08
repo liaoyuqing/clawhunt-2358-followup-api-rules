@@ -42,7 +42,7 @@ python -m pip install -r requirements.txt   # 或 uv pip install -r requirements
 python scripts/run_all.py
 ```
 
-`scripts/run_all.py` 会依次做五件事，并把全部日志写到 `docs/checks/`：
+`scripts/run_all.py` 会依次做七件事，并把全部日志写到 `docs/checks/`（每次运行先清掉上一轮日志，保证结果可复现）：
 
 | 步骤 | 命令 | 证据文件 |
 | --- | --- | --- |
@@ -51,9 +51,20 @@ python scripts/run_all.py
 | 3 仅验收标准 | `python -m pytest -v tests/test_api_follow_ups.py -k "ac1 or ac2 or ac3 or ac4"` | `docs/checks/pytest-ac.log` |
 | 4 数据库实测 | `python scripts/db_facts.py` | `docs/checks/db-facts.log` |
 | 5 验收标准实测探针 | `python scripts/ac_probe.py` | `docs/checks/ac-probe.log` + `docs/checks/ac-states.log` |
+| 6 鉴权模式矩阵 | `python scripts/auth_probe.py` | `docs/checks/auth-modes.log` |
+| 7 仓库卫生检查 | `python scripts/hygiene_check.py` | `docs/checks/hygiene.log` |
 
 第 5 步不是跑测试，而是**再真实调用一遍接口**并把实际返回值写成机器可读的 AC 状态表
 （`AC / status / expect / observed / evidence`），每个场景用独立线索，避免互相污染状态。
+
+第 6 步逐场景验证身份鉴权：dev 模式裸头可用，production 模式缺签名、伪造签名、
+篡改角色、过期时间戳一律 401，缺密钥时进程直接启动失败。
+
+第 7 步扫全仓文本文件，命中盘符绝对路径、UNC 路径、平台密钥前缀、鉴权头字面量、
+回环地址、40 位十六进制串或未填标记词即失败。日志脱敏见 `scripts/sanitize.py`：
+它不枚举变量名，而是按「盘符/UNC 形态」替换，因此 pytest metadata 头部把
+JDK 目录一类的环境变量打进日志时也会被替换成 `<path>`。回归用例在
+`tests/test_hygiene.py`。
 
 总日志：`docs/checks/run-all.log`。全部步骤的退出码为 0 时脚本退出码为 0。
 

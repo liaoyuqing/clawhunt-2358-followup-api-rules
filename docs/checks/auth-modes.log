@@ -1,0 +1,56 @@
+# clawhunt-2358 鉴权模式矩阵实测
+# 生成时间: 2026-12-08T04:20:17.368715+00:00
+# 生成方式: python scripts/auth_probe.py（真实启动应用并请求，observed 为实际返回值）
+# 后端: SQLite 临时文件（离线，不连 PostgreSQL）
+
+[dev] 裸身份头（sales_rep）读取列表
+  expect:   HTTP 200
+  observed: HTTP 200; error.code=-
+  result:   PASS
+
+[dev] 完全不带身份头
+  expect:   HTTP 401; error.code=missing_user_identity
+  observed: HTTP 401; error.code=missing_user_identity
+  result:   PASS
+
+[production] 裸头自称 supervisor（无签名）
+  expect:   HTTP 401; error.code=missing_signature
+  observed: HTTP 401; error.code=missing_signature
+  result:   PASS
+
+[production] 伪造签名（64 个 0）
+  expect:   HTTP 401; error.code=invalid_signature
+  observed: HTTP 401; error.code=invalid_signature
+  result:   PASS
+
+[production] 用 sales_rep 签名后篡改角色为 supervisor
+  expect:   HTTP 401; error.code=invalid_signature
+  observed: HTTP 401; error.code=invalid_signature
+  result:   PASS
+
+[production] 时间戳为 1 小时前（超 300 秒窗口）
+  expect:   HTTP 401; error.code=signature_expired
+  observed: HTTP 401; error.code=signature_expired
+  result:   PASS
+
+[production] 时间戳不是整数
+  expect:   HTTP 401; error.code=invalid_timestamp
+  observed: HTTP 401; error.code=invalid_timestamp
+  result:   PASS
+
+[production] 合法签名的 sales_rep 新增跟进
+  expect:   HTTP 201
+  observed: HTTP 201; error.code=-
+  result:   PASS
+
+[production] 合法签名的 supervisor 作废
+  expect:   HTTP 200
+  observed: HTTP 200; error.code=-
+  result:   PASS
+
+[production] 缺 FOLLOWUP_AUTH_SECRET 时启动
+  expect:   启动即抛 RuntimeError，拒绝启动
+  observed: RuntimeError: FOLLOWUP_AUTH_MODE=production 必须设置 FOLLOWUP_AUTH_SECRET（HMAC 签名密钥），否则任何人都能伪造主管身份
+  result:   PASS
+
+# total=10 matched=10

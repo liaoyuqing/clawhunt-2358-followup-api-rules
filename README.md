@@ -10,6 +10,24 @@
 
 ## 1. 一键复跑
 
+### 1.1 离线确定性复跑（推荐先跑这个，零依赖）
+
+不需要数据库、不需要网络、不需要任何密钥与分析接口，用 SQLite 临时文件跑
+规则层 + 状态机 + API 全链路 + 鉴权矩阵：
+
+```bash
+python -m pip install -r requirements.txt
+python scripts/run_offline.py
+# 等价于：python -m pytest tests -q -m "not pg"
+```
+
+脚本会先清空 `SALES_DATABASE_URL` / `SALES_TEST_DATABASE_URL`，强制 conftest
+回落到 SQLite 临时文件，然后把真实输出写进 `docs/checks/offline-test.log`。
+四条验收标准的负向路径（24 小时冻结 422、公海 409、作废回退、48 小时外判无效）
+在离线路径上全部覆盖，退出码 0 即通过。
+
+### 1.2 PostgreSQL 16 增强证据
+
 准备一个空的 PostgreSQL 16 测试库，并把连接串放进环境变量（口令只在本机环境里，不入库）：
 
 ```bash
@@ -92,14 +110,54 @@ python scripts/make_screenshot.py   # 输出 docs/checks/ac-states.png 与 .html
 
 业务异常统一渲染为 `{"error": {"code": "...", "message": "..."}}` 加对应 HTTP 状态码。
 
+**状态码口径（按买方验收原文，不自行改码）**：
+
+| 状态码 | 语义 | 本单用例 |
+| --- | --- | --- |
+| 409 | 资源当前状态与请求冲突 | AC3 公海线索新增跟进（`lead_in_public_pool`）；重复作废 |
+| 422 | 请求格式合法但违反业务规则，**不可重试** | AC2 超过 24 小时修改窗口（`follow_up_edit_window_expired`）；改 `occurred_at`；缺作废原因 |
+| 403 | 身份有效但无权限 | 非创建人修改；非主管作废 |
+| 401 | 身份缺失或不可信 | 缺身份头；production 验签失败 |
+
+其中 AC2 的 422 是买方在验收标准里写定的（原文：创建 24 小时后 PATCH 返回 422），
+所以修改窗口过期**一律返回 422**，不改成 403/425。区分点是「谁在改」与「什么时候改」：
+权限问题（不是创建人）给 403，时间窗口问题给 422。
+
 ### 身份与角色
 
-请求头注入身份（本单的可替换最小实现）：
+身份由请求头注入，但**是否可信由 `FOLLOWUP_AUTH_MODE` 决定**：
+
+| 模式 | 裸头 `X-User-Id`/`X-User-Role` | 签名头 | 适用 |
+| --- | --- | --- | --- |
+| `dev`（默认） | 直接采信 | 忽略 | 本机联调、自动化测试 |
+| `production` | **拒绝**（401） | 必须校验通过 | 多实例部署、对外环境 |
+
+**为什么必须有 production 模式**：dev 模式直接采信 `X-User-Role`，任何人把它写成
+`supervisor` 就能作废别人的跟进记录。production 模式把「操作人 UUID + 角色 + 时间戳」
+一起纳入 HMAC-SHA256 签名原文，角色被签名保护，没有共享密钥就无法自封主管。
 
 | 请求头 | 取值 | 说明 |
 | --- | --- | --- |
-| `X-User-Id` | UUID | 操作人，必填，缺失返回 401 |
+| `X-User-Id` | UUID | 操作人，必填 |
 | `X-User-Role` | `sales_rep` / `supervisor` | 角色，默认 `sales_rep` |
+| `X-User-Timestamp` | unix 秒 | production 必填，超出 `FOLLOWUP_AUTH_SKEW_SECONDS`（默认 300）即拒绝，防重放 |
+| `X-Iam-Signature` | hex | production 必填，`HMAC-SHA256(secret, "<uid>\\n<role>\\n<ts>")` |
+
+失败码矩阵（均由 `app/api/deps.py` 与 `app/security.py` 产出）：
+
+| 场景 | 状态码 | error.code |
+| --- | --- | --- |
+| 缺 `X-User-Id` | 401 | `missing_user_identity` |
+| `X-User-Id` 不是 UUID | 400 | `invalid_user_identity` |
+| 角色不在白名单 | 400 | `invalid_user_role` |
+| production 缺签名头 | 401 | `missing_signature` |
+| 时间戳非整数 | 401 | `invalid_timestamp` |
+| 时间戳超出窗口（重放） | 401 | `signature_expired` |
+| 签名不匹配（含篡改角色） | 401 | `invalid_signature` |
+| production 缺 `FOLLOWUP_AUTH_SECRET` | 启动即抛 `RuntimeError` | — |
+
+签名由可信网关用共享密钥签发，客户端拿不到密钥。生成签名头的辅助函数是
+`app/security.py` 的 `sign_headers()`，仅用于测试与联调，不对外暴露接口。
 
 ## 5. 表结构
 
@@ -140,7 +198,7 @@ python scripts/make_screenshot.py   # 输出 docs/checks/ac-states.png 与 .html
 | 对接点 | 本单做法 | 真实模块接进来时改哪里 |
 | --- | --- | --- |
 | 线索表 | 自带最小字段集 `sales_leads` | 换成真实的线索模型，`pool_status` / `owner_id` / `last_follow_up_at` 字段名保持一致 |
-| 身份与角色 | 请求头 `X-User-Id` / `X-User-Role` | `app/api/deps.py` 的 `get_actor()` 换成平台会话解析 |
+| 身份与角色 | dev 模式裸头；production 模式 HMAC 签名头 | `app/api/deps.py` 的 `get_actor()` 换成平台会话解析（保留 production 的验签前置） |
 | 通知 | 写发件箱表 + 本地投递桩 | `app/services/notifications.py` 的 `deliver_due_reminders()` |
 | 对象存储预签名上传 | `app/services/storage.py` 生成票据，不发真实请求 | 用真实存储 SDK 替换 `build_presigned_upload()` |
 | 应用时钟 | `app/clock.py` 的 `clock.now()` | 换成平台统一时间服务 |
@@ -163,16 +221,19 @@ app/
   models/       ORM 模型（跟进记录、线索、发件箱）
   rules/        有效跟进判定规则（纯函数）
   services/     业务逻辑（创建/列表/修改/作废、线索状态、提醒、存储桩）
+  security.py   HMAC 签名校验（production 模式）
   clock.py      应用时钟（时间冻结入口）
   config.py     环境变量配置
   db.py         引擎与会话
   errors.py     统一业务错误
   main.py       FastAPI 应用入口
 alembic/        迁移脚本与 env.py
-scripts/        run_all.py（一键复跑）、ac_probe.py（AC 实测探针）、
-                db_facts.py（数据库实测）、make_screenshot.py（截图）
+scripts/        run_offline.py（离线确定性复跑）、run_all.py（PG16 一键复跑）、
+                ac_probe.py（AC 实测探针）、db_facts.py（数据库实测）、
+                make_screenshot.py（截图）
 tests/          规则单测 + 接口测试
 docs/checks/    实测证据（运行后生成）
+  offline-test.log  离线确定性复跑的真实 pytest 输出
   ac-states.log     逐条 AC 的机器可读状态表（真实返回值）
   ac-states.png     验收状态截图（真 PNG，魔数 89504e47）
   pytest-ac.log     仅验收标准用例的输出
@@ -195,5 +256,8 @@ docs/checks/    实测证据（运行后生成）
 | `SALES_FOLLOW_UP_MAX_ATTACHMENTS` | 否 | 9 | 附件张数上限 |
 | `SALES_STORAGE_BASE_URL` | 否 | 桩地址 | 对象存储基础地址 |
 | `SALES_DB_ECHO` | 否 | 0 | 是否打印 SQL |
+| `FOLLOWUP_AUTH_MODE` | 否 | `dev` | `dev` 信任裸头；`production` 强制 HMAC 签名 |
+| `FOLLOWUP_AUTH_SECRET` | production 必填 | 无 | HMAC 共享密钥，只在环境变量里，不入库 |
+| `FOLLOWUP_AUTH_SKEW_SECONDS` | 否 | 300 | 时间戳允许偏差（秒），用于防重放 |
 
 口令、连接串一律只放环境变量；仓库里没有任何真实连接串或口令。

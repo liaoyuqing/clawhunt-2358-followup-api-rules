@@ -1,0 +1,16 @@
+# clawhunt-2358 auth mode matrix probe
+# started_at: 2026-12-08T04:20:17.555753+00:00
+# exit_code: 0
+[PASS] [dev] 裸身份头（sales_rep）读取列表: HTTP 200; error.code=-
+[PASS] [dev] 完全不带身份头: HTTP 401; error.code=missing_user_identity
+[PASS] [production] 裸头自称 supervisor（无签名）: HTTP 401; error.code=missing_signature
+[PASS] [production] 伪造签名（64 个 0）: HTTP 401; error.code=invalid_signature
+[PASS] [production] 用 sales_rep 签名后篡改角色为 supervisor: HTTP 401; error.code=invalid_signature
+[PASS] [production] 时间戳为 1 小时前（超 300 秒窗口）: HTTP 401; error.code=signature_expired
+[PASS] [production] 时间戳不是整数: HTTP 401; error.code=invalid_timestamp
+[PASS] [production] 合法签名的 sales_rep 新增跟进: HTTP 201; error.code=-
+[PASS] [production] 合法签名的 supervisor 作废: HTTP 200; error.code=-
+[PASS] [production] 缺 FOLLOWUP_AUTH_SECRET 时启动: RuntimeError: FOLLOWUP_AUTH_MODE=production 必须设置 FOLLOWUP_AUTH_SECRET（HMAC 签名密钥），否则任何人都能伪造主管身份
+total=10 matched=10
+已写入 <repo>\docs\checks\auth-modes.log
+

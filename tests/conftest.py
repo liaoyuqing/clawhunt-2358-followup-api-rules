@@ -1,54 +1,73 @@
-"""测试夹具。
+"""测试夹具（双后端）。
 
-所有测试都跑在真实 PostgreSQL 上（工单要求 PostgreSQL 16）：
-- 连接串从环境变量 SALES_TEST_DATABASE_URL 读；
-- 每个测试会话用 alembic upgrade head 建表（幂等），测试后清空业务数据；
-- 不使用 SQLite / 内存替身，确保 UUID、JSONB、时区语义与生产一致。
+默认 **离线**：不设 SALES_TEST_DATABASE_URL / SALES_DATABASE_URL 时，自动用 SQLite
+临时文件跑规则层 + 状态机 + API 全链路 + 鉴权矩阵，零外部依赖、可确定性复现。
 
-口令只在本机环境变量里，仓库与日志都不写死。
+设了 SALES_TEST_DATABASE_URL（postgresql+psycopg://...）时跑真实 PostgreSQL 16，
+UUID / JSONB / 时区语义与生产一致，用于增强证据（scripts/run_all.py）。
+
+关键顺序：必须先解析后端、把 SALES_DATABASE_URL 指向测试库，再导入 app.*，
+否则 app.main 模块级 create_app() 会因空连接串报错。
 """
 
 from __future__ import annotations
 
 import os
+import tempfile
 import uuid
-from datetime import datetime, timedelta, timezone
-
-import pytest
-from fastapi.testclient import TestClient
-from sqlalchemy import text
-from sqlalchemy.orm import Session
-
-from app.config import get_settings
-from app.db import Base, create_db_engine
-from app.main import create_app
-from app.models import POOL_PRIVATE, POOL_PUBLIC, SalesLead
+from datetime import datetime, timezone
 
 
-def _test_db_url() -> str:
-    url = os.environ.get("SALES_TEST_DATABASE_URL") or get_settings().database_url
-    if not url:
-        pytest.skip("未设置 SALES_TEST_DATABASE_URL，跳过需要数据库的测试")
-    return url
+def _resolve_backend() -> tuple[str, str]:
+    """返回 (backend, url)。未配置 PG 时回落到 SQLite 临时文件。"""
+
+    url = os.environ.get("SALES_TEST_DATABASE_URL") or os.environ.get("SALES_DATABASE_URL") or ""
+    if url.startswith("postgres"):
+        return "postgres", url
+    tmp_dir = tempfile.mkdtemp(prefix="clawhunt2358-offline-")
+    return "sqlite", "sqlite+pysqlite:///" + os.path.join(tmp_dir, "offline.db")
+
+
+BACKEND, _URL = _resolve_backend()
+# 在任何 app.* 导入之前把连接串定死，供 app.main 模块级 create_app() 使用。
+os.environ["SALES_DATABASE_URL"] = _URL
+os.environ["SALES_TEST_DATABASE_URL"] = _URL
+
+import pytest  # noqa: E402
+from fastapi.testclient import TestClient  # noqa: E402
+from sqlalchemy import text  # noqa: E402
+from sqlalchemy.orm import Session  # noqa: E402
+
+from app.db import Base, create_db_engine  # noqa: E402
+from app.main import create_app  # noqa: E402
+from app.models import POOL_PRIVATE, POOL_PUBLIC, SalesLead  # noqa: E402
+
+
+@pytest.fixture(scope="session")
+def backend() -> str:
+    return BACKEND
 
 
 @pytest.fixture(scope="session")
 def engine():
-    url = _test_db_url()
-    eng = create_db_engine(url, echo=False)
+    eng = create_db_engine(_URL, echo=False)
     Base.metadata.create_all(eng)
     yield eng
     eng.dispose()
 
 
 @pytest.fixture(autouse=True)
-def _clean_tables(engine):
-    """每个测试前后清空业务表，保证用例互不影响。"""
+def _clean_tables(engine, backend):
+    """每个测试前后清空业务表，保证用例互不影响（按方言选清表语句）。"""
 
     with engine.begin() as conn:
-        conn.execute(
-            text("truncate table sales_follow_ups, sales_leads, sales_notification_outbox restart identity cascade")
-        )
+        if backend == "postgres":
+            conn.execute(
+                text("truncate table sales_follow_ups, sales_leads, sales_notification_outbox restart identity cascade")
+            )
+        else:
+            for table in ("sales_follow_ups", "sales_leads", "sales_notification_outbox"):
+                conn.execute(text(f"delete from {table}"))
     yield
 
 
@@ -105,7 +124,7 @@ def make_lead(
 
 
 def headers(user_id: uuid.UUID, role: str = "sales_rep") -> dict[str, str]:
-    """构造请求头。测试里不出现任何密钥。"""
+    """dev 模式的裸身份头。测试里不出现任何密钥。"""
 
     return {"X-User-Id": str(user_id), "X-User-Role": role}
 

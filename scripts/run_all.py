@@ -96,23 +96,23 @@ def main() -> int:
     overall = 0
 
     code, out = run_step(
-        "1/5 alembic upgrade head",
+        "1/6 alembic upgrade head",
         [sys.executable, "-m", "alembic", "upgrade", "head"],
         evidence_dir / "alembic-upgrade.log",
     )
-    lines += ["## 1/5 alembic upgrade head", f"exit_code={code}", "", out.strip()[-2000:], ""]
+    lines += ["## 1/6 alembic upgrade head", f"exit_code={code}", "", out.strip()[-2000:], ""]
     overall = overall or code
 
     code, out = run_step(
-        "2/5 pytest (full suite)",
+        "2/6 pytest (full suite)",
         [sys.executable, "-m", "pytest", "-v", "--tb=short"],
         evidence_dir / "pytest-full.log",
     )
-    lines += ["## 2/5 pytest (full suite)", f"exit_code={code}", "", out.strip()[-6000:], ""]
+    lines += ["## 2/6 pytest (full suite)", f"exit_code={code}", "", out.strip()[-6000:], ""]
     overall = overall or code
 
     code, out = run_step(
-        "3/5 pytest (acceptance criteria only)",
+        "3/6 pytest (acceptance criteria only)",
         [
             sys.executable,
             "-m",
@@ -124,23 +124,31 @@ def main() -> int:
         ],
         evidence_dir / "pytest-ac.log",
     )
-    lines += ["## 3/5 pytest (acceptance criteria only)", f"exit_code={code}", "", out.strip()[-4000:], ""]
+    lines += ["## 3/6 pytest (acceptance criteria only)", f"exit_code={code}", "", out.strip()[-4000:], ""]
     overall = overall or code
 
     code, out = run_step(
-        "4/5 database facts",
+        "4/6 database facts",
         [sys.executable, "scripts/db_facts.py"],
         evidence_dir / "db-facts.log",
     )
-    lines += ["## 4/5 database facts", f"exit_code={code}", "", out.strip()[-3000:], ""]
+    lines += ["## 4/6 database facts", f"exit_code={code}", "", out.strip()[-3000:], ""]
     overall = overall or code
 
     code, out = run_step(
-        "5/5 acceptance criteria probe (real API calls)",
+        "5/6 acceptance criteria probe (real API calls)",
         [sys.executable, "scripts/ac_probe.py"],
         evidence_dir / "ac-probe.log",
     )
-    lines += ["## 5/5 acceptance criteria probe", f"exit_code={code}", "", out.strip()[-4000:], ""]
+    lines += ["## 5/6 acceptance criteria probe", f"exit_code={code}", "", out.strip()[-4000:], ""]
+    overall = overall or code
+
+    code, out = run_step(
+        "6/6 auth mode matrix probe",
+        [sys.executable, "scripts/auth_probe.py"],
+        evidence_dir / "auth-probe.log",
+    )
+    lines += ["## 6/6 auth mode matrix probe", f"exit_code={code}", "", out.strip()[-3000:], ""]
     overall = overall or code
 
     lines += ["", f"# finished_at: {datetime.now(timezone.utc).isoformat()}", f"# overall_exit_code={overall}"]

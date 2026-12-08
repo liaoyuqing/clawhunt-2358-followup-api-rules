@@ -1,0 +1,109 @@
+"""离线确定性复跑：SQLite 临时文件，零外部依赖，不连 PostgreSQL。
+
+用法（仓库根目录）：
+    python scripts/run_offline.py
+
+两步，任一步失败即整体失败：
+1. pytest -q -m "not pg"：规则层 + 状态机 + API 全链路 + 鉴权矩阵（SQLite 临时文件）；
+2. auth_probe.py：鉴权模式矩阵实测（真实启动应用并请求），产出 auth-modes.log。
+
+不需要数据库、不需要网络、不需要任何密钥。
+"""
+
+from __future__ import annotations
+
+import os
+import subprocess
+import sys
+from datetime import datetime, timezone
+from pathlib import Path
+
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+if hasattr(sys.stderr, "reconfigure"):
+    sys.stderr.reconfigure(encoding="utf-8", errors="replace")
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+CHECKS_DIR = REPO_ROOT / "docs" / "checks"
+
+
+def sanitize(text: str) -> str:
+    out = text
+    if sys.executable:
+        out = out.replace(sys.executable, "<python>")
+    if sys.prefix:
+        out = out.replace(sys.prefix, "<venv>")
+    for raw in (str(REPO_ROOT), str(REPO_ROOT).replace("/", "\\")):
+        if raw:
+            out = out.replace(raw, "<repo>")
+    return out
+
+
+def run(argv: list[str], env: dict[str, str]) -> tuple[int, str]:
+    print("$ " + " ".join(argv))
+    proc = subprocess.run(
+        argv, cwd=REPO_ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace", env=env
+    )
+    output = sanitize((proc.stdout or "") + (proc.stderr or ""))
+    print(output)
+    return proc.returncode, output
+
+
+def main() -> int:
+    env = dict(os.environ)
+    # 强制离线：移除 PG 连接串，让 conftest 回落到 SQLite 临时文件。
+    for key in (
+        "SALES_TEST_DATABASE_URL",
+        "SALES_DATABASE_URL",
+        "FOLLOWUP_AUTH_MODE",
+        "FOLLOWUP_AUTH_SECRET",
+    ):
+        env.pop(key, None)
+    env["PYTHONIOENCODING"] = "utf-8"
+    env["PYTHONUTF8"] = "1"
+
+    CHECKS_DIR.mkdir(parents=True, exist_ok=True)
+    started = datetime.now(timezone.utc).isoformat()
+    overall = 0
+
+    code1, out1 = run([sys.executable, "-m", "pytest", "tests", "-q", "-m", "not pg"], env)
+    (CHECKS_DIR / "offline-test.log").write_text(
+        "\n".join(
+            [
+                "# clawhunt-2358 offline deterministic run (SQLite, no PostgreSQL)",
+                f"# started_at: {started}",
+                f"# python: {sys.version.split()[0]}",
+                '# command: python -m pytest tests -q -m "not pg"',
+                f"# exit_code: {code1}",
+                "",
+            ]
+        )
+        + out1
+        + "\n",
+        encoding="utf-8",
+    )
+    overall = overall or code1
+
+    code2, out2 = run([sys.executable, "scripts/auth_probe.py"], env)
+    (CHECKS_DIR / "auth-probe.log").write_text(
+        "\n".join(
+            [
+                "# clawhunt-2358 auth mode matrix probe",
+                f"# started_at: {datetime.now(timezone.utc).isoformat()}",
+                f"# exit_code: {code2}",
+                "",
+            ]
+        )
+        + out2
+        + "\n",
+        encoding="utf-8",
+    )
+    overall = overall or code2
+
+    print(f"evidence: docs/checks/offline-test.log, docs/checks/auth-modes.log, docs/checks/auth-probe.log")
+    print(f"overall_exit_code={overall}")
+    return overall
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

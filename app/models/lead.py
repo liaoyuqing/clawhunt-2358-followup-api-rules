@@ -10,11 +10,10 @@ from __future__ import annotations
 import uuid
 from datetime import datetime
 
-from sqlalchemy import DateTime, String
-from sqlalchemy.dialects.postgresql import UUID as PGUUID
+from sqlalchemy import String, Uuid
 from sqlalchemy.orm import Mapped, mapped_column
 
-from .base import AuditMixin, UUIDPKMixin
+from .base import AuditMixin, UUIDPKMixin, UTCDateTime
 from ..db import Base
 
 POOL_PRIVATE = "private"
@@ -27,7 +26,7 @@ class SalesLead(UUIDPKMixin, AuditMixin, Base):
     __tablename__ = "sales_leads"
 
     name: Mapped[str] = mapped_column(String(128), nullable=False)
-    owner_id: Mapped[uuid.UUID | None] = mapped_column(PGUUID(as_uuid=True), nullable=True)
+    owner_id: Mapped[uuid.UUID | None] = mapped_column(Uuid(as_uuid=True), nullable=True)
     pool_status: Mapped[str] = mapped_column(String(16), nullable=False, default=POOL_PRIVATE)
-    last_follow_up_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    recycle_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_follow_up_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    recycle_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)

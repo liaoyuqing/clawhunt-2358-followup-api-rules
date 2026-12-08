@@ -8,6 +8,10 @@ from __future__ import annotations
 import os
 from dataclasses import dataclass
 
+AUTH_MODE_DEV = "dev"
+AUTH_MODE_PRODUCTION = "production"
+AUTH_MODES = (AUTH_MODE_DEV, AUTH_MODE_PRODUCTION)
+
 
 def _env(name: str, default: str | None = None) -> str | None:
     value = os.environ.get(name)
@@ -42,6 +46,10 @@ class Settings:
     max_attachments: int
     storage_base_url: str
     storage_presign_expires_seconds: int
+    # 鉴权模式：dev 允许裸身份头（仅本机联调）；production 强制签名校验。
+    auth_mode: str
+    auth_secret: str | None
+    auth_timestamp_skew_seconds: int
 
 
 def load_settings() -> Settings:
@@ -57,6 +65,9 @@ def load_settings() -> Settings:
         max_attachments=_env_int("SALES_FOLLOW_UP_MAX_ATTACHMENTS", 9),
         storage_base_url=_env("SALES_STORAGE_BASE_URL", "https://storage-stub.invalid") or "",
         storage_presign_expires_seconds=_env_int("SALES_STORAGE_PRESIGN_EXPIRES_SECONDS", 900),
+        auth_mode=(_env("FOLLOWUP_AUTH_MODE", AUTH_MODE_DEV) or AUTH_MODE_DEV).lower(),
+        auth_secret=_env("FOLLOWUP_AUTH_SECRET"),
+        auth_timestamp_skew_seconds=_env_int("FOLLOWUP_AUTH_SKEW_SECONDS", 300),
     )
 
 
@@ -64,3 +75,20 @@ def get_settings() -> Settings:
     """每次都重新读取环境变量，避免测试里改完变量拿到旧值。"""
 
     return load_settings()
+
+
+def validate_auth_config(settings: Settings) -> None:
+    """启动期鉴权自检：生产模式缺密钥直接拒绝启动，避免「裸头自称主管」漏洞。"""
+
+    if settings.auth_mode not in AUTH_MODES:
+        raise RuntimeError(
+            "FOLLOWUP_AUTH_MODE 只能是 " + " 或 ".join(AUTH_MODES) + f"（当前 {settings.auth_mode!r}）"
+        )
+    if settings.auth_mode == AUTH_MODE_PRODUCTION:
+        if not settings.auth_secret:
+            raise RuntimeError(
+                "FOLLOWUP_AUTH_MODE=production 必须设置 FOLLOWUP_AUTH_SECRET（HMAC 签名密钥），"
+                "否则任何人都能伪造主管身份，拒绝启动。"
+            )
+        if len(settings.auth_secret) < 16:
+            raise RuntimeError("FOLLOWUP_AUTH_SECRET 太短（至少 16 字符），生产模式拒绝使用弱密钥。")

@@ -1,4 +1,8 @@
-"""数据库引擎与会话工厂。"""
+"""数据库引擎与会话工厂。
+
+生产与集成证据用 PostgreSQL 16；离线确定性复跑用 SQLite（临时文件），
+两者共用同一套可移植 ORM 类型（见 app/models/base.py）。
+"""
 
 from __future__ import annotations
 
@@ -14,8 +18,19 @@ class Base(DeclarativeBase):
 
 
 def create_db_engine(url: str, *, echo: bool = False) -> Engine:
-    """按连接串建引擎；连接串来自环境变量，不落盘。"""
+    """按连接串建引擎。
 
+    - 连接串来自环境变量，不落盘；
+    - SQLite（离线复跑）额外关掉线程检查，方便 TestClient 在同一进程里多连接读写。
+    """
+
+    if url.startswith("sqlite"):
+        return create_engine(
+            url,
+            echo=echo,
+            future=True,
+            connect_args={"check_same_thread": False},
+        )
     return create_engine(url, echo=echo, pool_pre_ping=True, future=True)
 
 
@@ -50,8 +65,7 @@ def session_scope(engine: Engine | None = None) -> Iterator[Session]:
 
 
 # ── FastAPI 依赖 ──────────────────────────────────────────────────────────
-# 请求级会话：每个请求一个事务，接口里显式 commit，异常由依赖回滚。
-from fastapi import Request  # noqa: E402  (放在 Base 定义之后便于单文件阅读)
+from fastapi import Request  # noqa: E402
 
 
 def get_db_session(request: Request) -> Iterator[Session]:

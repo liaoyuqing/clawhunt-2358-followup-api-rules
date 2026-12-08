@@ -37,6 +37,11 @@ python -m pytest tests -q -m "not pg" -k "ac1 or ac2 or ac3 or ac4" -v
 10 条用例（AC1 3 条、AC2 3 条、AC3 2 条、AC4 2 条）与 PostgreSQL 路径跑的是同一批，
 离线结果是真跑，不是跳过。PostgreSQL 16 路径（1.2）是同一批用例的增强复核。
 
+用例计数口径：离线路径是 **51 passed + 1 skipped**，跳过的那条是 `tests/test_hygiene.py`
+里「扫描既有证据日志」的用例（干净副本没有历史日志即跳过，有日志的 PG 路径会真跑），
+所以 PostgreSQL 路径是 **52 passed**——两条路径跑的是同一批 52 个用例。耗时随机器波动，
+判定只看 passed / skipped 计数与退出码，不以秒数为准。
+
 ### 1.2 PostgreSQL 16 增强证据
 
 准备一个空的 PostgreSQL 16 测试库，并把连接串放进环境变量（口令只在本机环境里，不入库）：
@@ -116,6 +121,16 @@ python scripts/make_screenshot.py   # 输出 docs/checks/ac-states.png 与 .html
 作废与刷新分别实现在 `app/services/lead_state.py` 的 `refresh_lead_after_valid_follow_up`
 与 `recompute_lead_follow_up_state`。
 
+### 时间口径与可信边界
+
+`occurred_at` 是业务发生时间，按需求由客户端上报。服务端只加两条约束：不晚于提交时间、
+不早于提交时间 48 小时（`app/rules/validity.py`），越界即 `is_valid=false` 且不刷新线索。
+
+剩余风险（本单未解决）：客户端可以在 48 小时窗口内回填时间，把一条旧跟进伪装成较新的
+有效跟进，进而影响 `last_follow_up_at` 与 7 天回收计时。生产建议：接收时间一律取服务端
+时钟（当前 `submitted_at` 即如此），对 `occurred_at` 与接收时间的偏差做审计留痕，或在
+客户端采集环节加不可篡改的时间戳。这几项超出本工单范围，此处不宣称已解决。
+
 ## 4. 接口
 
 | 方法 | 路径 | 说明 | 主要失败码 |
@@ -157,6 +172,13 @@ python scripts/make_screenshot.py   # 输出 docs/checks/ac-states.png 与 .html
 **为什么必须有 production 模式**：dev 模式直接采信 `X-User-Role`，任何人把它写成
 `supervisor` 就能作废别人的跟进记录。production 模式把「操作人 UUID + 角色 + 时间戳」
 一起纳入 HMAC-SHA256 签名原文，角色被签名保护，没有共享密钥就无法自封主管。
+
+**生产部署口径（必读）**：`dev` 只是本机联调默认值，**不是生产配置**。上线前必须：
+
+1. 设置 `FOLLOWUP_AUTH_MODE=production`；
+2. 由部署环境注入 `FOLLOWUP_AUTH_SECRET`（不少于 16 字符）——仓库只有 `.env.example` 的注释占位，代码里没有默认密钥，缺密钥启动即抛 `RuntimeError`；
+3. 身份头只由可信网关签发，业务客户端不直连本服务；
+4. 启动后 `GET /api/sales/whoami` 返回的 `auth_mode` 必须是 `production`。
 
 | 请求头 | 取值 | 说明 |
 | --- | --- | --- |

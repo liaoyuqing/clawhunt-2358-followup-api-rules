@@ -1,0 +1,47 @@
+============================= test session starts =============================
+platform win32 -- Python 3.11.16, pytest-8.3.4, pluggy-1.7.0 -- <python>
+cachedir: .pytest_cache
+rootdir: <repo>
+configfile: pytest.ini
+testpaths: tests
+plugins: anyio-4.16.0
+collecting ... collected 36 items
+
+tests/test_api_follow_ups.py::test_ac1_older_than_48h_is_invalid_and_does_not_refresh_lead PASSED [  2%]
+tests/test_api_follow_ups.py::test_ac1_exactly_48h_is_valid_and_refreshes_lead PASSED [  5%]
+tests/test_api_follow_ups.py::test_ac1_valid_follow_up_refreshes_lead_with_max_occurred_at PASSED [  8%]
+tests/test_api_follow_ups.py::test_ac2_patch_after_24h_returns_422 PASSED [ 11%]
+tests/test_api_follow_ups.py::test_ac2_patch_within_24h_succeeds PASSED  [ 13%]
+tests/test_api_follow_ups.py::test_ac2_patch_occurred_at_is_rejected PASSED [ 16%]
+tests/test_api_follow_ups.py::test_patch_by_other_user_returns_403 PASSED [ 19%]
+tests/test_api_follow_ups.py::test_ac3_public_pool_lead_returns_409 PASSED [ 22%]
+tests/test_api_follow_ups.py::test_ac3_private_pool_lead_allows_create PASSED [ 25%]
+tests/test_api_follow_ups.py::test_ac4_void_only_valid_follow_up_clears_last_follow_up_at PASSED [ 27%]
+tests/test_api_follow_ups.py::test_ac4_void_falls_back_to_previous_valid_follow_up PASSED [ 30%]
+tests/test_api_follow_ups.py::test_void_by_non_supervisor_returns_403 PASSED [ 33%]
+tests/test_api_follow_ups.py::test_void_without_reason_returns_422 PASSED [ 36%]
+tests/test_api_follow_ups.py::test_void_twice_returns_409 PASSED         [ 38%]
+tests/test_follow_up_extras.py::test_list_is_descending_by_occurred_at PASSED [ 41%]
+tests/test_follow_up_extras.py::test_list_supports_pagination PASSED     [ 44%]
+tests/test_follow_up_extras.py::test_more_than_9_attachments_returns_422 PASSED [ 47%]
+tests/test_follow_up_extras.py::test_nine_attachments_are_accepted PASSED [ 50%]
+tests/test_follow_up_extras.py::test_unknown_type_returns_422 PASSED     [ 52%]
+tests/test_follow_up_extras.py::test_unknown_result_tag_returns_422 PASSED [ 55%]
+tests/test_follow_up_extras.py::test_next_follow_up_at_schedules_reminder_30_minutes_earlier PASSED [ 58%]
+tests/test_follow_up_extras.py::test_reminder_stub_delivers_when_due PASSED [ 61%]
+tests/test_follow_up_extras.py::test_no_delete_endpoint_is_exposed PASSED [ 63%]
+tests/test_follow_up_extras.py::test_soft_deleted_follow_up_is_hidden PASSED [ 66%]
+tests/test_follow_up_extras.py::test_missing_identity_header_returns_401 PASSED [ 69%]
+tests/test_follow_up_extras.py::test_lead_not_found_returns_404 PASSED   [ 72%]
+tests/test_validity_rules.py::test_valid_case_is_valid PASSED            [ 75%]
+tests/test_validity_rules.py::test_system_type_is_never_valid PASSED     [ 77%]
+tests/test_validity_rules.py::test_content_shorter_than_ten_chars_is_invalid PASSED [ 80%]
+tests/test_validity_rules.py::test_content_exactly_ten_chars_is_valid PASSED [ 83%]
+tests/test_validity_rules.py::test_occurred_at_older_than_48h_is_invalid[49] PASSED [ 86%]
+tests/test_validity_rules.py::test_occurred_at_older_than_48h_is_invalid[72] PASSED [ 88%]
+tests/test_validity_rules.py::test_occurred_at_older_than_48h_is_invalid[200] PASSED [ 91%]
+tests/test_validity_rules.py::test_occurred_at_exactly_48h_boundary_is_valid PASSED [ 94%]
+tests/test_validity_rules.py::test_occurred_at_after_submitted_at_is_invalid PASSED [ 97%]
+tests/test_validity_rules.py::test_multiple_reasons_are_all_reported PASSED [100%]
+
+============================= 36 passed in 25.57s =============================

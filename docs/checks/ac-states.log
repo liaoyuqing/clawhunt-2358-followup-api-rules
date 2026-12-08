@@ -1,0 +1,70 @@
+# clawhunt-2358 AC 状态表（机器可读）
+# 生成时间: 2026-12-08T02:22:05.777210+00:00
+# 生成方式: python scripts/ac_probe.py（真实调用接口，observed 为实际返回值）
+# 字段: AC / status / expect / observed / evidence
+
+AC: AC1
+  requirement: occurred_at 早于提交时间 48 小时以上的记录 is_valid=false，且不刷新 last_follow_up_at
+  command: tests/test_api_follow_ups.py::test_ac1_older_than_48h_is_invalid_and_does_not_refresh_lead
+  status: PASS
+  expect: HTTP 201; is_valid=false; validity_reasons 含 occurred_at_before_48h; last_follow_up_at 为空; recycle_at 为空
+  observed: HTTP 201; is_valid=False; validity_reasons=['occurred_at_before_48h']; last_follow_up_at=None; recycle_at=None; valid_follow_up_count=0
+  evidence: docs/checks/ac-probe.log, docs/checks/pytest-ac.log, docs/checks/pytest-full.log
+
+AC: AC1-boundary
+  requirement: 恰好等于提交时间 - 48 小时属于「不早于」，判有效并刷新线索
+  command: tests/test_api_follow_ups.py::test_ac1_exactly_48h_is_valid_and_refreshes_lead
+  status: PASS
+  expect: HTTP 201; is_valid=true; last_follow_up_at 等于该 occurred_at; recycle_at 为 last_follow_up_at + 7 天
+  observed: HTTP 201; is_valid=True; validity_reasons=[]; last_follow_up_at=2026-12-06T10:00:00+08:00; recycle_at=2026-12-13T10:00:00+08:00
+  evidence: docs/checks/ac-probe.log, docs/checks/pytest-ac.log, docs/checks/pytest-full.log
+
+AC: AC2
+  requirement: 创建 24 小时后 PATCH 返回 422（冻结时间测试）
+  command: tests/test_api_follow_ups.py::test_ac2_patch_after_24h_returns_422
+  status: PASS
+  expect: HTTP 422; error.code=follow_up_edit_window_expired
+  observed: HTTP 422; error.code=follow_up_edit_window_expired; error.message='跟进记录创建后 24 小时内才可修改，已过修改窗口'
+  evidence: docs/checks/ac-probe.log, docs/checks/pytest-ac.log, docs/checks/pytest-full.log
+
+AC: AC2-boundary
+  requirement: 创建后 24 小时内仍可修改 content 与 result_tag
+  command: tests/test_api_follow_ups.py::test_ac2_patch_within_24h_succeeds
+  status: PASS
+  expect: HTTP 200; content/result_tag 已更新; revision=2
+  observed: HTTP 200; content='在 24 小时内修改跟进内容'; result_tag='有意向'; revision=2
+  evidence: docs/checks/ac-probe.log, docs/checks/pytest-ac.log, docs/checks/pytest-full.log
+
+AC: AC2-immutable
+  requirement: occurred_at 不可修改
+  command: tests/test_api_follow_ups.py::test_ac2_patch_occurred_at_is_rejected
+  status: PASS
+  expect: HTTP 422; error.code=occurred_at_immutable
+  observed: HTTP 422; error.code=occurred_at_immutable
+  evidence: docs/checks/ac-probe.log, docs/checks/pytest-ac.log, docs/checks/pytest-full.log
+
+AC: AC3
+  requirement: 公海线索新增跟进返回 409
+  command: tests/test_api_follow_ups.py::test_ac3_public_pool_lead_returns_409
+  status: PASS
+  expect: HTTP 409; error.code=lead_in_public_pool; 该线索下不新增任何跟进记录
+  observed: HTTP 409; error.code=lead_in_public_pool; 该线索跟进记录行数=0
+  evidence: docs/checks/ac-probe.log, docs/checks/pytest-ac.log, docs/checks/pytest-full.log
+
+AC: AC4
+  requirement: 作废唯一一条有效跟进后，线索 last_follow_up_at 回退为空或上一条有效跟进时间
+  command: tests/test_api_follow_ups.py::test_ac4_void_only_valid_follow_up_clears_last_follow_up_at
+  status: PASS
+  expect: 作废前 last_follow_up_at 非空; 作废后 HTTP 200; voided_by/voided_at/void_reason 已留痕; last_follow_up_at 为空; recycle_at 为空
+  observed: 作废前 last_follow_up_at=2026-12-08T07:00:00+08:00; 作废后 HTTP 200; voided_by=09d93b43-f911-40d4-84ec-eadcb589beb3; voided_at=2026-12-08T03:00:00Z; void_reason='内容填写有误，主管作废留痕'; last_follow_up_at=None; recycle_at=None; valid_follow_up_count=0
+  evidence: docs/checks/ac-probe.log, docs/checks/pytest-ac.log, docs/checks/pytest-full.log
+
+AC: AC4-fallback
+  requirement: 作废最新一条有效跟进后，回退到上一条有效跟进的时间
+  command: tests/test_api_follow_ups.py::test_ac4_void_falls_back_to_previous_valid_follow_up
+  status: PASS
+  expect: 作废前 last_follow_up_at = 最新一条 occurred_at; 作废后 = 上一条 occurred_at; 有效跟进剩 1 条
+  observed: 作废前 last_follow_up_at=2026-12-08T08:00:00+08:00; 作废后 HTTP 200; last_follow_up_at=2026-12-07T04:00:00+08:00; valid_follow_up_count=1
+  evidence: docs/checks/ac-probe.log, docs/checks/pytest-ac.log, docs/checks/pytest-full.log
+
+# total=8 pass=8 fail=0

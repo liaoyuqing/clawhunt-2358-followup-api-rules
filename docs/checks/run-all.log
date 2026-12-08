@@ -1,0 +1,141 @@
+# clawhunt-2358 一键复跑日志
+# started_at: 2026-12-08T02:20:57.447542+00:00
+# python: 3.11.16
+# evidence_dir: docs/checks
+
+## 1/5 alembic upgrade head
+exit_code=0
+
+INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+
+## 2/5 pytest (full suite)
+exit_code=0
+
+============================= test session starts =============================
+platform win32 -- Python 3.11.16, pytest-8.3.4, pluggy-1.7.0 -- <python>
+cachedir: .pytest_cache
+rootdir: <repo>
+configfile: pytest.ini
+testpaths: tests
+plugins: anyio-4.16.0
+collecting ... collected 36 items
+
+tests/test_api_follow_ups.py::test_ac1_older_than_48h_is_invalid_and_does_not_refresh_lead PASSED [  2%]
+tests/test_api_follow_ups.py::test_ac1_exactly_48h_is_valid_and_refreshes_lead PASSED [  5%]
+tests/test_api_follow_ups.py::test_ac1_valid_follow_up_refreshes_lead_with_max_occurred_at PASSED [  8%]
+tests/test_api_follow_ups.py::test_ac2_patch_after_24h_returns_422 PASSED [ 11%]
+tests/test_api_follow_ups.py::test_ac2_patch_within_24h_succeeds PASSED  [ 13%]
+tests/test_api_follow_ups.py::test_ac2_patch_occurred_at_is_rejected PASSED [ 16%]
+tests/test_api_follow_ups.py::test_patch_by_other_user_returns_403 PASSED [ 19%]
+tests/test_api_follow_ups.py::test_ac3_public_pool_lead_returns_409 PASSED [ 22%]
+tests/test_api_follow_ups.py::test_ac3_private_pool_lead_allows_create PASSED [ 25%]
+tests/test_api_follow_ups.py::test_ac4_void_only_valid_follow_up_clears_last_follow_up_at PASSED [ 27%]
+tests/test_api_follow_ups.py::test_ac4_void_falls_back_to_previous_valid_follow_up PASSED [ 30%]
+tests/test_api_follow_ups.py::test_void_by_non_supervisor_returns_403 PASSED [ 33%]
+tests/test_api_follow_ups.py::test_void_without_reason_returns_422 PASSED [ 36%]
+tests/test_api_follow_ups.py::test_void_twice_returns_409 PASSED         [ 38%]
+tests/test_follow_up_extras.py::test_list_is_descending_by_occurred_at PASSED [ 41%]
+tests/test_follow_up_extras.py::test_list_supports_pagination PASSED     [ 44%]
+tests/test_follow_up_extras.py::test_more_than_9_attachments_returns_422 PASSED [ 47%]
+tests/test_follow_up_extras.py::test_nine_attachments_are_accepted PASSED [ 50%]
+tests/test_follow_up_extras.py::test_unknown_type_returns_422 PASSED     [ 52%]
+tests/test_follow_up_extras.py::test_unknown_result_tag_returns_422 PASSED [ 55%]
+tests/test_follow_up_extras.py::test_next_follow_up_at_schedules_reminder_30_minutes_earlier PASSED [ 58%]
+tests/test_follow_up_extras.py::test_reminder_stub_delivers_when_due PASSED [ 61%]
+tests/test_follow_up_extras.py::test_no_delete_endpoint_is_exposed PASSED [ 63%]
+tests/test_follow_up_extras.py::test_soft_deleted_follow_up_is_hidden PASSED [ 66%]
+tests/test_follow_up_extras.py::test_missing_identity_header_returns_401 PASSED [ 69%]
+tests/test_follow_up_extras.py::test_lead_not_found_returns_404 PASSED   [ 72%]
+tests/test_validity_rules.py::test_valid_case_is_valid PASSED            [ 75%]
+tests/test_validity_rules.py::test_system_type_is_never_valid PASSED     [ 77%]
+tests/test_validity_rules.py::test_content_shorter_than_ten_chars_is_invalid PASSED [ 80%]
+tests/test_validity_rules.py::test_content_exactly_ten_chars_is_valid PASSED [ 83%]
+tests/test_validity_rules.py::test_occurred_at_older_than_48h_is_invalid[49] PASSED [ 86%]
+tests/test_validity_rules.py::test_occurred_at_older_than_48h_is_invalid[72] PASSED [ 88%]
+tests/test_validity_rules.py::test_occurred_at_older_than_48h_is_invalid[200] PASSED [ 91%]
+tests/test_validity_rules.py::test_occurred_at_exactly_48h_boundary_is_valid PASSED [ 94%]
+tests/test_validity_rules.py::test_occurred_at_after_submitted_at_is_invalid PASSED [ 97%]
+tests/test_validity_rules.py::test_multiple_reasons_are_all_reported PASSED [100%]
+
+============================= 36 passed in 25.57s =============================
+
+## 3/5 pytest (acceptance criteria only)
+exit_code=0
+
+============================= test session starts =============================
+platform win32 -- Python 3.11.16, pytest-8.3.4, pluggy-1.7.0 -- <python>
+cachedir: .pytest_cache
+rootdir: <repo>
+configfile: pytest.ini
+plugins: anyio-4.16.0
+collecting ... collected 14 items / 4 deselected / 10 selected
+
+tests/test_api_follow_ups.py::test_ac1_older_than_48h_is_invalid_and_does_not_refresh_lead PASSED [ 10%]
+tests/test_api_follow_ups.py::test_ac1_exactly_48h_is_valid_and_refreshes_lead PASSED [ 20%]
+tests/test_api_follow_ups.py::test_ac1_valid_follow_up_refreshes_lead_with_max_occurred_at PASSED [ 30%]
+tests/test_api_follow_ups.py::test_ac2_patch_after_24h_returns_422 PASSED [ 40%]
+tests/test_api_follow_ups.py::test_ac2_patch_within_24h_succeeds PASSED  [ 50%]
+tests/test_api_follow_ups.py::test_ac2_patch_occurred_at_is_rejected PASSED [ 60%]
+tests/test_api_follow_ups.py::test_ac3_public_pool_lead_returns_409 PASSED [ 70%]
+tests/test_api_follow_ups.py::test_ac3_private_pool_lead_allows_create PASSED [ 80%]
+tests/test_api_follow_ups.py::test_ac4_void_only_valid_follow_up_clears_last_follow_up_at PASSED [ 90%]
+tests/test_api_follow_ups.py::test_ac4_void_falls_back_to_previous_valid_follow_up PASSED [100%]
+
+====================== 10 passed, 4 deselected in 11.24s ======================
+
+## 4/5 database facts
+exit_code=0
+
+database: clawhunt_2358_test
+server_version: 16.16
+database_url_contains_password: False（口令只存在于本机环境变量）
+
+--- tables ---
+  sales_follow_ups
+  sales_leads
+  sales_notification_outbox
+
+--- sales_follow_ups columns ---
+  id                   uuid                      nullable=NO
+  org_id               uuid                      nullable=NO
+  site_id              uuid                      nullable=NO
+  created_at           timestamp with time zone  nullable=NO
+  created_by           uuid                      nullable=NO
+  updated_at           timestamp with time zone  nullable=NO
+  deleted_at           timestamp with time zone  nullable=YES
+  lead_id              uuid                      nullable=NO
+  type                 character varying         nullable=NO
+  occurred_at          timestamp with time zone  nullable=NO
+  content              text                      nullable=NO
+  contact_person       character varying         nullable=YES
+  result_tag           character varying         nullable=YES
+  next_follow_up_at    timestamp with time zone  nullable=YES
+  attachments          jsonb                     nullable=NO
+  is_valid             boolean                   nullable=NO
+  validity_reasons     jsonb                     nullable=NO
+  voided_by            uuid                      nullable=YES
+  voided_at            timestamp with time zone  nullable=YES
+  void_reason          character varying         nullable=YES
+  revision             integer                   nullable=NO
+
+--- alembic version ---
+  0001_sales_follow_ups
+
+## 5/5 acceptance criteria probe
+exit_code=0
+
+[PASS] AC1: HTTP 201; is_valid=False; validity_reasons=['occurred_at_before_48h']; last_follow_up_at=None; recycle_at=None; valid_follow_up_count=0
+[PASS] AC1-boundary: HTTP 201; is_valid=True; validity_reasons=[]; last_follow_up_at=2026-12-06T10:00:00+08:00; recycle_at=2026-12-13T10:00:00+08:00
+[PASS] AC2: HTTP 422; error.code=follow_up_edit_window_expired; error.message='跟进记录创建后 24 小时内才可修改，已过修改窗口'
+[PASS] AC2-boundary: HTTP 200; content='在 24 小时内修改跟进内容'; result_tag='有意向'; revision=2
+[PASS] AC2-immutable: HTTP 422; error.code=occurred_at_immutable
+[PASS] AC3: HTTP 409; error.code=lead_in_public_pool; 该线索跟进记录行数=0
+[PASS] AC4: 作废前 last_follow_up_at=2026-12-08T07:00:00+08:00; 作废后 HTTP 200; voided_by=09d93b43-f911-40d4-84ec-eadcb589beb3; voided_at=2026-12-08T03:00:00Z; void_reason='内容填写有误，主管作废留痕'; last_follow_up_at=None; recycle_at=None; valid_follow_up_count=0
+[PASS] AC4-fallback: 作废前 last_follow_up_at=2026-12-08T08:00:00+08:00; 作废后 HTTP 200; last_follow_up_at=2026-12-07T04:00:00+08:00; valid_follow_up_count=1
+total=8 pass=8 fail=0
+已写入 <repo>\docs\checks\ac-states.log
+
+
+# finished_at: 2026-12-08T02:22:06.176074+00:00
+# overall_exit_code=0

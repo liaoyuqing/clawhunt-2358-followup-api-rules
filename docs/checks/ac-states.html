@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><title>clawhunt-2358 acceptance states</title>
+<style>
+body{font-family:"Microsoft YaHei",Segoe UI,sans-serif;padding:26px 30px;background:#fff;color:#1b1b1b;margin:0}
+h1{font-size:23px;border-bottom:3px solid #0052d9;padding-bottom:9px;margin:0 0 4px}
+.sub{color:#555;font-size:13px;margin:8px 0 16px}
+table{border-collapse:collapse;width:100%;font-size:12.5px}
+th,td{border:1px solid #c8ced8;padding:7px 9px;text-align:left;vertical-align:top}
+th{background:#eaf1fb}
+code{background:#f3f4f6;padding:1px 5px;border-radius:3px}
+.facts{margin-top:16px;font-size:12.5px;color:#333;background:#f8fafc;border:1px solid #dde3ec;padding:10px 12px}
+.facts td{border:none;padding:2px 6px 2px 0}
+</style></head><body>
+<h1>clawhunt-2358 · 验收标准实测状态</h1>
+<div class="sub">跟进记录接口与有效跟进判定规则（S3-SALES-012）· 全部数值来自本次真实接口调用</div>
+<table><thead><tr><th style="width:130px">AC</th><th style="width:34%">判据</th><th>实测结果</th></tr></thead>
+<tbody><tr><td><b>AC1</b></td><td>occurred_at 早于提交时间 48 小时以上的记录 is_valid=false，且不刷新 last_follow_up_at</td><td>HTTP 201; is_valid=False; validity_reasons=[&#x27;occurred_at_before_48h&#x27;]; last_follow_up_at=None; recycle_at=None; valid_follow_up_count=0</td></tr><tr><td><b>AC1-boundary</b></td><td>恰好等于提交时间 - 48 小时属于「不早于」，判有效并刷新线索</td><td>HTTP 201; is_valid=True; validity_reasons=[]; last_follow_up_at=2026-12-06T10:00:00+08:00; recycle_at=2026-12-13T10:00:00+08:00</td></tr><tr><td><b>AC2</b></td><td>创建 24 小时后 PATCH 返回 422（冻结时间测试）</td><td>HTTP 422; error.code=follow_up_edit_window_expired; error.message=&#x27;跟进记录创建后 24 小时内才可修改，已过修改窗口&#x27;</td></tr><tr><td><b>AC2-boundary</b></td><td>创建后 24 小时内仍可修改 content 与 result_tag</td><td>HTTP 200; content=&#x27;在 24 小时内修改跟进内容&#x27;; result_tag=&#x27;有意向&#x27;; revision=2</td></tr><tr><td><b>AC2-immutable</b></td><td>occurred_at 不可修改</td><td>HTTP 422; error.code=occurred_at_immutable</td></tr><tr><td><b>AC3</b></td><td>公海线索新增跟进返回 409</td><td>HTTP 409; error.code=lead_in_public_pool; 该线索跟进记录行数=0</td></tr><tr><td><b>AC4</b></td><td>作废唯一一条有效跟进后，线索 last_follow_up_at 回退为空或上一条有效跟进时间</td><td>作废前 last_follow_up_at=2026-12-08T07:00:00+08:00; 作废后 HTTP 200; voided_by=3cb9b67e-493b-4544-adf3-83aa55995b9b; voided_at=2026-12-08T03:00:00Z; void_reason=&#x27;内容填写有误，主管作废留痕&#x27;; last_follow_up_at=None; recycle_at=None; valid_follow_up_count=0</td></tr><tr><td><b>AC4-fallback</b></td><td>作废最新一条有效跟进后，回退到上一条有效跟进的时间</td><td>作废前 last_follow_up_at=2026-12-08T08:00:00+08:00; 作废后 HTTP 200; last_follow_up_at=2026-12-07T04:00:00+08:00; valid_follow_up_count=1</td></tr></tbody></table>
+<div class="facts"><table>
+<tr><td><b>数据库</b></td><td>clawhunt_2358_test（PostgreSQL 16.16）</td>
+    <td><b>生成时间</b></td><td>2026-12-08T02:22:16.207153+00:00</td></tr>
+<tr><td><b>表</b></td><td>sales_follow_ups, sales_leads, sales_notification_outbox</td>
+    <td><b>Alembic</b></td><td>0001_sales_follow_ups</td></tr>
+<tr><td><b>证据文件</b></td><td colspan="3"><code>docs/checks/ac-probe.log</code> · <code>docs/checks/ac-states.log</code> · <code>docs/checks/pytest-ac.log</code> · <code>docs/checks/pytest-full.log</code> · <code>docs/checks/run-all.log</code></td></tr>
+</table></div>
+</body></html>

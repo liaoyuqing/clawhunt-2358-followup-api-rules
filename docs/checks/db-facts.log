@@ -1,0 +1,34 @@
+database: clawhunt_2358_test
+server_version: 16.16
+database_url_contains_password: False（口令只存在于本机环境变量）
+
+--- tables ---
+  sales_follow_ups
+  sales_leads
+  sales_notification_outbox
+
+--- sales_follow_ups columns ---
+  id                   uuid                      nullable=NO
+  org_id               uuid                      nullable=NO
+  site_id              uuid                      nullable=NO
+  created_at           timestamp with time zone  nullable=NO
+  created_by           uuid                      nullable=NO
+  updated_at           timestamp with time zone  nullable=NO
+  deleted_at           timestamp with time zone  nullable=YES
+  lead_id              uuid                      nullable=NO
+  type                 character varying         nullable=NO
+  occurred_at          timestamp with time zone  nullable=NO
+  content              text                      nullable=NO
+  contact_person       character varying         nullable=YES
+  result_tag           character varying         nullable=YES
+  next_follow_up_at    timestamp with time zone  nullable=YES
+  attachments          jsonb                     nullable=NO
+  is_valid             boolean                   nullable=NO
+  validity_reasons     jsonb                     nullable=NO
+  voided_by            uuid                      nullable=YES
+  voided_at            timestamp with time zone  nullable=YES
+  void_reason          character varying         nullable=YES
+  revision             integer                   nullable=NO
+
+--- alembic version ---
+  0001_sales_follow_ups

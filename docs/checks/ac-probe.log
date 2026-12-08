@@ -1,0 +1,10 @@
+[PASS] AC1: HTTP 201; is_valid=False; validity_reasons=['occurred_at_before_48h']; last_follow_up_at=None; recycle_at=None; valid_follow_up_count=0
+[PASS] AC1-boundary: HTTP 201; is_valid=True; validity_reasons=[]; last_follow_up_at=2026-12-06T10:00:00+08:00; recycle_at=2026-12-13T10:00:00+08:00
+[PASS] AC2: HTTP 422; error.code=follow_up_edit_window_expired; error.message='跟进记录创建后 24 小时内才可修改，已过修改窗口'
+[PASS] AC2-boundary: HTTP 200; content='在 24 小时内修改跟进内容'; result_tag='有意向'; revision=2
+[PASS] AC2-immutable: HTTP 422; error.code=occurred_at_immutable
+[PASS] AC3: HTTP 409; error.code=lead_in_public_pool; 该线索跟进记录行数=0
+[PASS] AC4: 作废前 last_follow_up_at=2026-12-08T07:00:00+08:00; 作废后 HTTP 200; voided_by=09d93b43-f911-40d4-84ec-eadcb589beb3; voided_at=2026-12-08T03:00:00Z; void_reason='内容填写有误，主管作废留痕'; last_follow_up_at=None; recycle_at=None; valid_follow_up_count=0
+[PASS] AC4-fallback: 作废前 last_follow_up_at=2026-12-08T08:00:00+08:00; 作废后 HTTP 200; last_follow_up_at=2026-12-07T04:00:00+08:00; valid_follow_up_count=1
+total=8 pass=8 fail=0
+已写入 <repo>\docs\checks\ac-states.log

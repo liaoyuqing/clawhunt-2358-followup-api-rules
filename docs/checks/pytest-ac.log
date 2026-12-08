@@ -1,0 +1,20 @@
+============================= test session starts =============================
+platform win32 -- Python 3.11.16, pytest-8.3.4, pluggy-1.7.0 -- <python>
+cachedir: .pytest_cache
+rootdir: <repo>
+configfile: pytest.ini
+plugins: anyio-4.16.0
+collecting ... collected 14 items / 4 deselected / 10 selected
+
+tests/test_api_follow_ups.py::test_ac1_older_than_48h_is_invalid_and_does_not_refresh_lead PASSED [ 10%]
+tests/test_api_follow_ups.py::test_ac1_exactly_48h_is_valid_and_refreshes_lead PASSED [ 20%]
+tests/test_api_follow_ups.py::test_ac1_valid_follow_up_refreshes_lead_with_max_occurred_at PASSED [ 30%]
+tests/test_api_follow_ups.py::test_ac2_patch_after_24h_returns_422 PASSED [ 40%]
+tests/test_api_follow_ups.py::test_ac2_patch_within_24h_succeeds PASSED  [ 50%]
+tests/test_api_follow_ups.py::test_ac2_patch_occurred_at_is_rejected PASSED [ 60%]
+tests/test_api_follow_ups.py::test_ac3_public_pool_lead_returns_409 PASSED [ 70%]
+tests/test_api_follow_ups.py::test_ac3_private_pool_lead_allows_create PASSED [ 80%]
+tests/test_api_follow_ups.py::test_ac4_void_only_valid_follow_up_clears_last_follow_up_at PASSED [ 90%]
+tests/test_api_follow_ups.py::test_ac4_void_falls_back_to_previous_valid_follow_up PASSED [100%]
+
+====================== 10 passed, 4 deselected in 11.24s ======================

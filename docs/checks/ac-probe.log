@@ -4,7 +4,7 @@
 [PASS] AC2-boundary: HTTP 200; content='在 24 小时内修改跟进内容'; result_tag='有意向'; revision=2
 [PASS] AC2-immutable: HTTP 422; error.code=occurred_at_immutable
 [PASS] AC3: HTTP 409; error.code=lead_in_public_pool; 该线索跟进记录行数=0
-[PASS] AC4: 作废前 last_follow_up_at=2026-12-07T23:00:00Z; 作废后 HTTP 200; voided_by=37ea5f28-98a8-414b-b2b5-61c67eefb668; voided_at=2026-12-08T03:00:00Z; void_reason='内容填写有误，主管作废留痕'; last_follow_up_at=None; recycle_at=None; valid_follow_up_count=0
+[PASS] AC4: 作废前 last_follow_up_at=2026-12-07T23:00:00Z; 作废后 HTTP 200; voided_by=e12c49d8-44b9-4757-bee2-bab5b88c99f5; voided_at=2026-12-08T03:00:00Z; void_reason='内容填写有误，主管作废留痕'; last_follow_up_at=None; recycle_at=None; valid_follow_up_count=0
 [PASS] AC4-fallback: 作废前 last_follow_up_at=2026-12-08T00:00:00Z; 作废后 HTTP 200; last_follow_up_at=2026-12-06T20:00:00Z; valid_follow_up_count=1
 total=8 pass=8 fail=0
 已写入 <repo>\docs\checks\ac-states.log

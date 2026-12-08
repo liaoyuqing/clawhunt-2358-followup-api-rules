@@ -7,6 +7,8 @@
 [PASS] [production] 时间戳不是整数: HTTP 401; error.code=invalid_timestamp
 [PASS] [production] 合法签名的 sales_rep 新增跟进: HTTP 201; error.code=-
 [PASS] [production] 合法签名的 supervisor 作废: HTTP 200; error.code=-
+[PASS] [default] 不设 FOLLOWUP_AUTH_MODE 时的默认模式: production
+[PASS] [default] 默认模式下不提供 FOLLOWUP_AUTH_SECRET 启动: RuntimeError: FOLLOWUP_AUTH_MODE=production 必须设置 FOLLOWUP_AUTH_SECRET（HMAC 签名密钥），否则任何人都能伪造主管身份
 [PASS] [production] 缺 FOLLOWUP_AUTH_SECRET 时启动: RuntimeError: FOLLOWUP_AUTH_MODE=production 必须设置 FOLLOWUP_AUTH_SECRET（HMAC 签名密钥），否则任何人都能伪造主管身份
-total=10 matched=10
+total=12 matched=12
 已写入 <repo>\docs\checks\auth-modes.log

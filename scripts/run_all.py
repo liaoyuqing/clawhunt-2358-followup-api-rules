@@ -78,6 +78,9 @@ def main() -> int:
 
     os.environ["SALES_DATABASE_URL"] = database_url
     os.environ.setdefault("SALES_TEST_DATABASE_URL", database_url)
+    # 应用默认 FOLLOWUP_AUTH_MODE=production（安全默认）。一键复跑要在无密钥环境下跑通，
+    # 因此夹具显式降级为 dev；生产部署保持 production 并注入密钥，见 README「身份与角色」。
+    os.environ.setdefault("FOLLOWUP_AUTH_MODE", "dev")
     evidence_dir = Path(os.environ.get("SALES_EVIDENCE_DIR") or (REPO_ROOT / "docs" / "checks"))
     evidence_dir.mkdir(parents=True, exist_ok=True)
 

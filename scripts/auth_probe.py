@@ -32,7 +32,9 @@ def _offline_url() -> str:
 def main() -> int:
     os.environ.pop("SALES_TEST_DATABASE_URL", None)
     os.environ["SALES_DATABASE_URL"] = _offline_url()
-    os.environ.pop("FOLLOWUP_AUTH_MODE", None)
+    # 应用默认 FOLLOWUP_AUTH_MODE=production（安全默认）。导入 app.* 之前先显式降级为 dev，
+    # 否则模块级 create_app() 会因缺密钥直接抛 RuntimeError。下面每个场景再按需切模式。
+    os.environ["FOLLOWUP_AUTH_MODE"] = "dev"
     os.environ.pop("FOLLOWUP_AUTH_SECRET", None)
 
     from fastapi.testclient import TestClient
@@ -155,6 +157,36 @@ def main() -> int:
             json={"reason": "签名合法的主管作废"},
         )
         record("production", "合法签名的 supervisor 作废", 200, "", r)
+
+    # ── 出厂默认：不设任何 mode 时默认 production，缺密钥即拒绝启动 ──────
+    os.environ.pop("FOLLOWUP_AUTH_MODE", None)
+    os.environ.pop("FOLLOWUP_AUTH_SECRET", None)
+    from app.config import load_settings
+
+    default_mode = load_settings().auth_mode
+    rows.append(
+        {
+            "mode": "default",
+            "scenario": "不设 FOLLOWUP_AUTH_MODE 时的默认模式",
+            "expect": "production（安全默认）",
+            "observed": default_mode,
+            "matched": default_mode == "production",
+        }
+    )
+    try:
+        create_app()
+        default_startup = "启动成功（不符合预期）"
+    except RuntimeError as exc:
+        default_startup = f"RuntimeError: {str(exc)[:80]}"
+    rows.append(
+        {
+            "mode": "default",
+            "scenario": "默认模式下不提供 FOLLOWUP_AUTH_SECRET 启动",
+            "expect": "启动即抛 RuntimeError，拒绝启动",
+            "observed": default_startup,
+            "matched": default_startup.startswith("RuntimeError"),
+        }
+    )
 
     # ── 启动自检：生产模式缺密钥 ──────────────────────────────────────
     os.environ["FOLLOWUP_AUTH_MODE"] = "production"

@@ -37,9 +37,9 @@ python -m pytest tests -q -m "not pg" -k "ac1 or ac2 or ac3 or ac4" -v
 10 条用例（AC1 3 条、AC2 3 条、AC3 2 条、AC4 2 条）与 PostgreSQL 路径跑的是同一批，
 离线结果是真跑，不是跳过。PostgreSQL 16 路径（1.2）是同一批用例的增强复核。
 
-用例计数口径：离线路径是 **52 passed + 1 skipped**，跳过的那条是 `tests/test_hygiene.py`
-里「扫描既有证据日志」的用例（干净副本没有历史日志即跳过，有日志的 PG 路径会真跑），
-所以 PostgreSQL 路径是 **53 passed**——两条路径跑的是同一批 53 个用例。耗时随机器波动，
+用例计数口径：全量共 **54 个用例**。干净副本的离线路径是 **53 passed + 1 skipped**，跳过的那条是
+`tests/test_hygiene.py` 里「扫描既有证据日志」的用例（干净副本没有历史日志即跳过，有日志的 PG 路径会真跑），
+所以 PostgreSQL 路径是 **54 passed**——两条路径跑的是同一批 54 个用例。耗时随机器波动，
 判定只看 passed / skipped 计数与退出码，不以秒数为准。
 
 ### 1.2 PostgreSQL 16 增强证据
@@ -166,16 +166,21 @@ python scripts/make_screenshot.py   # 输出 docs/checks/ac-states.png 与 .html
 
 | 模式 | 裸头 `X-User-Id`/`X-User-Role` | 签名头 | 适用 |
 | --- | --- | --- | --- |
-| `dev`（默认） | 直接采信 | 忽略 | 本机联调、自动化测试 |
-| `production` | **拒绝**（401） | 必须校验通过 | 多实例部署、对外环境 |
+| `production`（**默认**） | **拒绝**（401） | 必须校验通过 | 多实例部署、对外环境 |
+| `dev` | 直接采信 | 忽略 | **仅**本机联调与自动化测试夹具 |
+
+**默认就是 production（安全默认）**：不设任何环境变量直接起服务，会因缺 `FOLLOWUP_AUTH_SECRET`
+立即抛 `RuntimeError` 拒绝启动——「裸头自称主管」不可能成为出厂默认。`dev` 只在测试夹具里显式开启
+（`tests/conftest.py`、`scripts/run_offline.py`、`scripts/run_all.py` 各有一行 `FOLLOWUP_AUTH_MODE=dev`，
+附注释说明这是夹具降级），所以买方的一条命令复跑仍然免密钥全绿。
 
 **为什么必须有 production 模式**：dev 模式直接采信 `X-User-Role`，任何人把它写成
 `supervisor` 就能作废别人的跟进记录。production 模式把「操作人 UUID + 角色 + 时间戳」
 一起纳入 HMAC-SHA256 签名原文，角色被签名保护，没有共享密钥就无法自封主管。
 
-**生产部署口径（必读）**：`dev` 只是本机联调默认值，**不是生产配置**。上线前必须：
+**生产部署口径（必读）**：默认值已是 `production`，因此上线主要是补给密钥与确认身份头来源。上线前必须：
 
-1. 设置 `FOLLOWUP_AUTH_MODE=production`；
+1. 显式确认 `FOLLOWUP_AUTH_MODE=production`（默认值即此，建议显式写进部署清单，防止被覆盖）；
 2. 由部署环境注入 `FOLLOWUP_AUTH_SECRET`（不少于 16 字符）——仓库只有 `.env.example` 的注释占位，代码里没有默认密钥，缺密钥启动即抛 `RuntimeError`；
 3. 身份头只由可信网关签发，业务客户端不直连本服务；
 4. 启动后 `GET /api/sales/whoami` 返回的 `auth_mode` 必须是 `production`。

@@ -32,6 +32,9 @@ BACKEND, _URL = _resolve_backend()
 # 在任何 app.* 导入之前把连接串定死，供 app.main 模块级 create_app() 使用。
 os.environ["SALES_DATABASE_URL"] = _URL
 os.environ["SALES_TEST_DATABASE_URL"] = _URL
+# 应用默认 FOLLOWUP_AUTH_MODE=production（安全默认）。测试夹具在这里显式降级为 dev，
+# 只为了免密钥跑用例；这不代表生产默认，生产部署必须保持 production + 注入密钥。
+os.environ.setdefault("FOLLOWUP_AUTH_MODE", "dev")
 
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402

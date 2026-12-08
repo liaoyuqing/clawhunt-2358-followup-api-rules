@@ -16,7 +16,7 @@ from datetime import datetime, timedelta, timezone
 import pytest
 from fastapi.testclient import TestClient
 
-from app.config import AUTH_MODE_PRODUCTION
+from app.config import AUTH_MODE_PRODUCTION, load_settings
 from app.main import create_app
 from app.security import SIG_HEADER, TS_HEADER, sign_headers
 from tests.conftest import make_lead
@@ -32,6 +32,21 @@ def _client_in_production(monkeypatch, engine) -> TestClient:
     app = create_app()
     app.state.engine = engine
     return TestClient(app)
+
+
+def test_default_mode_is_production_without_env(monkeypatch):
+    """不设任何 FOLLOWUP_AUTH_MODE 时，应用默认就是 production（安全默认）。
+
+    这条锁住「出厂默认」，防止有人把默认值改回 dev 而让裸头自称主管重新变成默认行为。
+    """
+
+    monkeypatch.delenv("FOLLOWUP_AUTH_MODE", raising=False)
+    monkeypatch.delenv("FOLLOWUP_AUTH_SECRET", raising=False)
+    settings = load_settings()
+    assert settings.auth_mode == AUTH_MODE_PRODUCTION, settings.auth_mode
+    with pytest.raises(RuntimeError) as exc:
+        create_app()
+    assert "FOLLOWUP_AUTH_SECRET" in str(exc.value)
 
 
 def test_startup_fails_in_production_without_secret(monkeypatch):
@@ -150,7 +165,7 @@ def test_valid_signature_accepted_in_production(monkeypatch, engine, session, or
 
 
 def test_dev_mode_allows_bare_headers(monkeypatch, engine, session, org_ids):
-    """dev 模式（默认）仍允许裸头，保证本机联调与自动化测试可用。"""
+    """dev 模式（测试夹具显式开启）仍允许裸头，保证本机联调与自动化测试可用。"""
 
     monkeypatch.setenv("FOLLOWUP_AUTH_MODE", "dev")
     monkeypatch.delenv("FOLLOWUP_AUTH_SECRET", raising=False)

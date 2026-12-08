@@ -1,5 +1,5 @@
 # clawhunt-2358 鉴权模式矩阵实测
-# 生成时间: 2026-12-08T05:38:00.829895+00:00
+# 生成时间: 2026-12-08T06:08:14.991995+00:00
 # 生成方式: python scripts/auth_probe.py（真实启动应用并请求，observed 为实际返回值）
 # 后端: SQLite 临时文件（离线，不连 PostgreSQL）
 
@@ -48,9 +48,19 @@
   observed: HTTP 200; error.code=-
   result:   PASS
 
+[default] 不设 FOLLOWUP_AUTH_MODE 时的默认模式
+  expect:   production（安全默认）
+  observed: production
+  result:   PASS
+
+[default] 默认模式下不提供 FOLLOWUP_AUTH_SECRET 启动
+  expect:   启动即抛 RuntimeError，拒绝启动
+  observed: RuntimeError: FOLLOWUP_AUTH_MODE=production 必须设置 FOLLOWUP_AUTH_SECRET（HMAC 签名密钥），否则任何人都能伪造主管身份
+  result:   PASS
+
 [production] 缺 FOLLOWUP_AUTH_SECRET 时启动
   expect:   启动即抛 RuntimeError，拒绝启动
   observed: RuntimeError: FOLLOWUP_AUTH_MODE=production 必须设置 FOLLOWUP_AUTH_SECRET（HMAC 签名密钥），否则任何人都能伪造主管身份
   result:   PASS
 
-# total=10 matched=10
+# total=12 matched=12

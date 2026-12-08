@@ -57,10 +57,12 @@ def main() -> int:
     for key in (
         "SALES_TEST_DATABASE_URL",
         "SALES_DATABASE_URL",
-        "FOLLOWUP_AUTH_MODE",
         "FOLLOWUP_AUTH_SECRET",
     ):
         env.pop(key, None)
+    # 应用默认 FOLLOWUP_AUTH_MODE=production（安全默认，缺密钥起不来）。
+    # 这里显式降级为 dev，只为让「免密钥一键复跑」成立：本机联调夹具，不代表生产默认。
+    env["FOLLOWUP_AUTH_MODE"] = "dev"
     env["PYTHONIOENCODING"] = "utf-8"
     env["PYTHONUTF8"] = "1"
 

@@ -46,7 +46,9 @@ class Settings:
     max_attachments: int
     storage_base_url: str
     storage_presign_expires_seconds: int
-    # 鉴权模式：dev 允许裸身份头（仅本机联调）；production 强制签名校验。
+    # 鉴权模式：**默认 production（安全默认）**——直接起服务必须带签名密钥，否则启动即报错，
+    # 避免「裸头自称主管」被当成出厂默认。dev 仅用于本机联调与自动化测试夹具，
+    # 必须由调用方（tests/conftest.py、scripts/run_offline.py、scripts/run_all.py）显式设置。
     auth_mode: str
     auth_secret: str | None
     auth_timestamp_skew_seconds: int
@@ -65,7 +67,7 @@ def load_settings() -> Settings:
         max_attachments=_env_int("SALES_FOLLOW_UP_MAX_ATTACHMENTS", 9),
         storage_base_url=_env("SALES_STORAGE_BASE_URL", "https://storage-stub.invalid") or "",
         storage_presign_expires_seconds=_env_int("SALES_STORAGE_PRESIGN_EXPIRES_SECONDS", 900),
-        auth_mode=(_env("FOLLOWUP_AUTH_MODE", AUTH_MODE_DEV) or AUTH_MODE_DEV).lower(),
+        auth_mode=(_env("FOLLOWUP_AUTH_MODE", AUTH_MODE_PRODUCTION) or AUTH_MODE_PRODUCTION).lower(),
         auth_secret=_env("FOLLOWUP_AUTH_SECRET"),
         auth_timestamp_skew_seconds=_env_int("FOLLOWUP_AUTH_SKEW_SECONDS", 300),
     )

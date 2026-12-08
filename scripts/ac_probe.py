@@ -21,6 +21,10 @@ sys.path.insert(0, str(REPO_ROOT))
 
 from sqlalchemy import text  # noqa: E402
 
+# 应用默认 FOLLOWUP_AUTH_MODE=production（安全默认，缺密钥起不来）。
+# 本脚本是免密钥的联调夹具，导入 app.* 之前显式降级为 dev；生产部署不会走这条路径。
+os.environ.setdefault("FOLLOWUP_AUTH_MODE", "dev")
+
 from app import clock  # noqa: E402
 from app.config import get_settings  # noqa: E402
 from app.db import create_db_engine, session_scope  # noqa: E402
